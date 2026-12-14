@@ -78,7 +78,7 @@ def normalize_class_name(class_name):
         for char in str(class_name or "")
         if char.isalnum()
     )
-
+    return value
 supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
@@ -1290,66 +1290,7 @@ def teacher_login():
             "message": "Login failed. Please try again."
         }, 500
 
-# TEACHER DASHBOARD
-@app.route("/teacher-dashboard")
-def teacher_dashboard():
-    if not session.get("teacher_logged_in"):
-        return redirect("/teacher-login")
-    return render_template("Teacher-Dashboard.html")
 
-
-# TEACHER ATTENDANCE TABLE
-
-# TEACHER ATTENDANCE TABLE
-@app.route("/teacher-attendance")
-def teacher_attendance():
-    if not session.get("teacher_logged_in"):
-        return redirect("/teacher-login")
-
-    try:
-        result = (
-            supabase.table("teacher_credentials")
-            .select("*")
-            .eq("id", 1)
-            .limit(1)
-            .execute()
-        )
-
-        if not result.data:
-            return {
-                "success": False,
-                "message": "Teacher account is not configured."
-            }, 404
-
-        teacher = result.data[0]
-
-        stored_email = teacher.get("email", "").strip().lower()
-        stored_hash = teacher.get("password_hash", "")
-
-        if email != stored_email or not check_password_hash(
-            stored_hash, password
-        ):
-            return {
-                "success": False,
-                "message": "Invalid email or password."
-            }, 401
-
-        session.clear()
-        session["teacher_logged_in"] = True
-        session["teacher_email"] = stored_email
-
-        return {
-            "success": True,
-            "message": "Login successful."
-        }, 200
-
-    except Exception as e:
-        print("TEACHER LOGIN ERROR:", e)
-
-        return {
-            "success": False,
-            "message": "Login failed. Please try again."
-        }, 500
 # ---------------------------------------------------------
 # TEACHER FORGOT PASSWORD
 # ---------------------------------------------------------
