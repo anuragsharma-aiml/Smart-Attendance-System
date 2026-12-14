@@ -79,7 +79,7 @@ def normalize_class_name(class_name):
         if char.isalnum()
     )
 
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
 def get_utc_now():
