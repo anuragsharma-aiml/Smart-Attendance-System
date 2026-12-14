@@ -1,83 +1,266 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Attendance Report</title>
 
     <style>
+        * { box-sizing: border-box; }
+
         body {
             font-family: Arial, sans-serif;
             padding: 20px;
+            background: #f1f5f9;
+            color: #1e293b;
         }
 
-        h1 {
-            text-align: center;
+        .container {
+            max-width: 1100px;
+            margin: 20px auto;
+            background: white;
+            padding: 24px;
+            border-radius: 14px;
         }
+
+        h1 { text-align: center; }
+
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin: 25px 0;
+            padding: 18px;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: white;
+        }
+
+        button {
+            padding: 11px 18px;
+            margin: 5px 5px 5px 0;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            background: #1e293b;
+            color: white;
+        }
+
+        .download { background: #15803d; }
+
+        .table-wrapper { overflow-x: auto; }
 
         table {
             width: 100%;
+            min-width: 700px;
             border-collapse: collapse;
-            margin-top: 25px;
+            margin-top: 20px;
         }
 
-        th,
-        td {
-            border: 1px solid #ccc;
+        th, td {
+            border: 1px solid #e2e8f0;
             padding: 12px;
             text-align: center;
         }
 
-        th {
-            background: #f2f2f2;
+        th { background: #eaf0f8; }
+
+        .empty {
+            padding: 24px;
+            color: #64748b;
         }
 
-        button {
-            padding: 10px 20px;
-            margin-top: 20px;
-            cursor: pointer;
+        .actions { margin-top: 15px; }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .container { padding: 14px; }
         }
     </style>
 </head>
 
 <body>
+<div class="container">
 
     <h1>📄 Attendance Report</h1>
 
-    <table>
+    <form method="GET" action="/attendance-report" class="filters">
 
-        <thead>
-            <tr>
-                <th>Student ID</th>
-                <th>Present</th>
-                <th>Total</th>
-                <th>Attendance %</th>
-            </tr>
-        </thead>
+        <div>
+            <label for="classFilter">Select Class</label>
+            <select name="class_id" id="classFilter">
+                <option value="">All Classes</option>
 
-        <tbody>
+                {% for cls in classes %}
+                <option value="{{ cls.id }}"
+                    {% if selected_class|string == cls.id|string %}selected{% endif %}>
+                    {{ cls.class_name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
 
-            {% for report in reports %}
+        <div>
+            <label for="subjectFilter">Select Subject</label>
+            <select name="subject_id" id="subjectFilter">
+                <option value="">All Subjects</option>
 
-            <tr>
-                <td>{{ report[0] }}</td>
-                <td>{{ report[1] }}</td>
-                <td>{{ report[2] }}</td>
-                <td>{{ report[3] }}%</td>
-            </tr>
+                {% for subject in subjects %}
+                <option value="{{ subject.id }}"
+                    data-class="{{ subject.class_id }}"
+                    {% if selected_subject|string == subject.id|string %}selected{% endif %}>
+                    {{ subject.subject_name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
 
-            {% endfor %}
+        <div>
+            <label for="startDate">Start Date</label>
+            <input type="date" name="start_date" id="startDate"
+                   value="{{ start_date }}">
+        </div>
 
-        </tbody>
+        <div>
+            <label for="endDate">End Date</label>
+            <input type="date" name="end_date" id="endDate"
+                   value="{{ end_date }}">
+        </div>
 
-    </table>
+        <div>
+            <button type="submit">Apply Filters</button>
+            <button type="button" onclick="window.location.href='/attendance-report'">
+                Reset
+            </button>
+        </div>
+
+    </form>
+
+    <div class="actions">
+        <button class="download" onclick="downloadCSV()">
+            ⬇ Download CSV
+        </button>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="attendanceTable">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Student Name</th>
+                    <th>Present</th>
+                    <th>Total Sessions</th>
+                    <th>Attendance %</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for report in reports %}
+                <tr>
+                    <td>{{ report.student_id }}</td>
+                    <td>{{ report.name }}</td>
+                    <td>{{ report.present }}</td>
+                    <td>{{ report.total }}</td>
+                    <td>{{ report.percentage }}%</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="empty">
+                        No student or session data found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 
     <button onclick="window.location.href='/teacher-dashboard'">
-        Back to Teacher Dashboard
+        ← Back to Teacher Dashboard
     </button>
 
-</body>
+</div>
 
+<script>
+    const classFilter = document.getElementById("classFilter");
+    const subjectFilter = document.getElementById("subjectFilter");
+
+    const allSubjectOptions = Array.from(subjectFilter.options)
+        .filter(option => option.value !== "")
+        .map(option => ({
+            value: option.value,
+            text: option.text,
+            classId: option.dataset.class
+        }));
+
+    function filterSubjects() {
+        const selectedClass = classFilter.value;
+        const previousSubject = subjectFilter.value;
+
+        subjectFilter.innerHTML = "";
+
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = "All Subjects";
+        subjectFilter.appendChild(allOption);
+
+        allSubjectOptions.forEach(subject => {
+            if (!selectedClass || subject.classId === selectedClass) {
+                const option = document.createElement("option");
+                option.value = subject.value;
+                option.textContent = subject.text;
+                option.dataset.class = subject.classId;
+                subjectFilter.appendChild(option);
+            }
+        });
+
+        const subjectStillAvailable = allSubjectOptions.some(subject =>
+            subject.value === previousSubject &&
+            (!selectedClass || subject.classId === selectedClass)
+        );
+
+        if (subjectStillAvailable) {
+            subjectFilter.value = previousSubject;
+        }
+    }
+
+    classFilter.addEventListener("change", filterSubjects);
+    filterSubjects();
+
+    function downloadCSV() {
+        const table = document.getElementById("attendanceTable");
+        const rows = Array.from(table.querySelectorAll("tr"));
+
+        const csv = rows.map(row =>
+            Array.from(row.querySelectorAll("th, td"))
+                .map(cell => `"${cell.innerText.replace(/"/g, '""')}"`)
+                .join(",")
+        ).join("\n");
+
+        const blob = new Blob(["\uFEFF" + csv], {
+            type: "text/csv;charset=utf-8;"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "attendance-report.csv";
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
 </html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Management | Smart Attendance</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 25px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(0,0,0,.08);
+        }
+
+        .back {
+            display: inline-block;
+            margin-bottom: 20px;
+            padding: 10px 14px;
+            background: #e2e8f0;
+            color: #1e293b;
+            text-decoration: none;
+            border-radius: 7px;
+        }
+
+        h2 { margin-top: 0; }
+
+        .section {
+            margin-top: 25px;
+            padding: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 7px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 14px;
+            padding: 12px;
+            border: none;
+            border-radius: 7px;
+            background: #2563eb;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        #message {
+            display: none;
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 7px;
+        }
+
+        #classList {
+            margin-top: 15px;
+            padding-left: 20px;
+            line-height: 1.8;
+        }
+
+        .subjects {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        @media(max-width: 500px) {
+            .container { padding: 18px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <a class="back" href="/teacher-dashboard">
+        ← Back to Teacher Dashboard
+    </a>
+
+    <h2>Class & Subject Management</h2>
+    <p>Create classes and add subjects for each class.</p>
+
+    <div class="section">
+        <h3>➕ Create New Class</h3>
+
+        <label for="className">Class Name</label>
+        <input id="className" type="text"
+            placeholder="Example: BCA 2nd Year">
+
+        <button id="createClassBtn" onclick="createClass()">
+            Create Class
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>📚 Add Subject</h3>
+
+        <label for="classSelect">Select Class</label>
+        <select id="classSelect">
+            <option value="">Loading classes...</option>
+        </select>
+
+        <label for="subjectName">Subject Name</label>
+        <input id="subjectName" type="text"
+            placeholder="Example: Mathematics">
+
+        <button id="addSubjectBtn" onclick="addSubject()">
+            Add Subject
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>📋 Existing Classes & Subjects</h3>
+        <div id="classList">Loading...</div>
+    </div>
+
+    <div id="message"></div>
+
+</div>
+
+<script>
+    const classSelect = document.getElementById("classSelect");
+    const classList = document.getElementById("classList");
+    const messageBox = document.getElementById("message");
+
+    function showMessage(message, success = false) {
+        messageBox.style.display = "block";
+        messageBox.textContent = message;
+        messageBox.style.background = success ? "#dcfce7" : "#fee2e2";
+        messageBox.style.color = success ? "#166534" : "#991b1b";
+    }
+
+    async function loadClasses() {
+        try {
+            const response = await fetch("/api/classes");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load classes.");
+            }
+
+            classSelect.innerHTML = '<option value="">Select Class</option>';
+            classList.innerHTML = "";
+
+            for (const item of result.classes) {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.class_name;
+                classSelect.appendChild(option);
+
+                const heading = document.createElement("h4");
+                heading.textContent = item.class_name;
+                classList.appendChild(heading);
+
+                const subjects = await fetchSubjects(item.id);
+                const list = document.createElement("div");
+                list.className = "subjects";
+                list.textContent = subjects.length
+                    ? "Subjects: " + subjects.map(s => s.subject_name).join(", ")
+                    : "No subjects added yet.";
+
+                classList.appendChild(list);
+            }
+
+            if (result.classes.length === 0) {
+                classList.textContent = "No classes created yet.";
+            }
+
+        } catch (error) {
+            showMessage(error.message);
+            classList.textContent = "Unable to load classes.";
+        }
+    }
+
+    async function fetchSubjects(classId) {
+        const response = await fetch(`/api/classes/${classId}/subjects`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to load subjects.");
+        }
+
+        return result.subjects || [];
+    }
+
+    async function createClass() {
+        const className = document.getElementById("className").value.trim();
+        const button = document.getElementById("createClassBtn");
+
+        if (!className) {
+            showMessage("Please enter a class name.");
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch("/api/classes", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({class_name: className})
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Class creation failed.");
+            }
+
+            document.getElementById("className").value = "";
+            showMessage(result.message, true);
+            await loadClasses();
+
+        } catch (error) {
+            showMessage(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function addSubject() {
+        const classId = classSelect.value;
+        const subjectName = document.getElementById("subjectName").value.trim();
+        const button = document.getElementById("addSubjectBtn");
+
+        if (!classId) {
+            showMessage("Please select a class.");
+            return;
+        }
+
+        if (!subjectName) {
+            showMessage("Please enter a subject name.");
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch(`/api/classes/${classId}/subjects`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({subject_name: subjectName})
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Subject addition failed.");
+            }
+
+            document.getElementById("subjectName").value = "";
+            showMessage(result.message, true);
+            await loadClasses();
+
+        } catch (error) {
+            showMessage(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    loadClasses();
+</script>
+
+</body>
+</html>

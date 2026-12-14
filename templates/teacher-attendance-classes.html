@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Class | Smart Attendance</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px 16px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 30px auto;
+        }
+
+        h1 { text-align: center; }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        .class-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        .class-card {
+            display: block;
+            padding: 22px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            text-decoration: none;
+            color: #1e293b;
+            transition: 0.2s;
+        }
+
+        .class-card:hover {
+            border-color: #2563eb;
+            transform: translateY(-3px);
+        }
+
+        .class-icon {
+            font-size: 30px;
+            margin-bottom: 12px;
+        }
+
+        .class-card h3 {
+            margin: 0 0 10px;
+        }
+
+        .view-link {
+            color: #2563eb;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .empty {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .back-button {
+            display: block;
+            width: fit-content;
+            margin: 30px auto;
+            padding: 12px 20px;
+            background: #1e293b;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+        <h1>📋 Class-wise Attendance</h1>
+        <p class="subtitle">Select a class to view its attendance records.</p>
+
+        {% if classes %}
+        <div class="class-list">
+            {% for class_item in classes %}
+            <a class="class-card"
+               href="{{ url_for('class_attendance', class_id=class_item['id']) }}">
+                <div class="class-icon">🏫</div>
+                <h3>{{ class_item['class_name'] }}</h3>
+                <span class="view-link">View Attendance →</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">No classes found. Please add a class first.</div>
+        {% endif %}
+
+        <a class="back-button" href="/teacher-dashboard">
+            ← Back to Teacher Dashboard
+        </a>
+    </main>
+</body>
+</html>

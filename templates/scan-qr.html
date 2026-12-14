@@ -1,134 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Scan QR | Smart Attendance</title>
-
+    <title>Scan Attendance QR</title>
     <script src="https://unpkg.com/html5-qrcode"></script>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            max-width: 480px;
+            margin: 35px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.1);
+        }
+        h2 { color: #222; }
+        #reader {
+            width: 100%;
+            margin: 20px auto;
+        }
+        #message {
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 7px;
+            display: none;
+        }
+        button {
+            padding: 11px 20px;
+            border: none;
+            border-radius: 7px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            margin: 8px;
+        }
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+        a { color: #2563eb; }
+    </style>
 </head>
-
 <body>
 
-    <main class="dashboard-page">
-        <section class="scan-card">
+<div class="container">
+    <h2>Scan Attendance QR</h2>
+    <p>Teacher द्वारा generate किया गया QR code scan करें।</p>
 
-            <div class="dashboard-logo">📷</div>
+    <div id="reader"></div>
 
-            <div class="dashboard-title">
-                <h1>Scan QR Code</h1>
-                <p>Scan the QR code to mark your attendance</p>
-            </div>
+    <div id="message"></div>
 
-            <div class="scanner-container">
-                <div id="reader"></div>
+    <p><a href="/student-dashboard">Back to Dashboard</a></p>
+</div>
 
-                <p class="scanner-hint">
-                    📱 Allow camera access and place the QR code
-                    inside the scanning area.
-                </p>
-            </div>
+<script>
+    const messageBox = document.getElementById("message");
+    let scanner = null;
+    let processing = false;
 
-            <div id="result" class="scan-result">
-                Waiting for QR scan...
-            </div>
+    function showMessage(message, success = false) {
+        messageBox.style.display = "block";
+        messageBox.textContent = message;
+        messageBox.style.background = success ? "#dcfce7" : "#fee2e2";
+        messageBox.style.color = success ? "#166534" : "#991b1b";
+    }
 
-            <button
-                class="back-dashboard-button"
-                onclick="window.location.href='/student-dashboard'">
-                ← Back to Dashboard
-            </button>
+    async function handleScan(decodedText) {
+        if (processing) return;
+        processing = true;
 
-        </section>
-    </main>
-
-    <script>
-        let scanProcessing = false;
-
-        function onScanSuccess(decodedText, decodedResult) {
-            if (scanProcessing) return;
-
-            const result = document.getElementById("result");
+        try {
             let qrData;
 
             try {
                 qrData = JSON.parse(decodedText);
-            } catch (error) {
-                result.className = "scan-result error";
-                result.innerText =
-                    "❌ Invalid QR format. Please use the teacher-generated QR.";
-                return;
+            } catch {
+                throw new Error("Invalid QR code. Please scan the latest attendance QR.");
             }
 
-            if (!qrData.student_id || !qrData.subject) {
-                result.className = "scan-result error";
-                result.innerText =
-                    "❌ Student ID or Subject is missing from the QR.";
-                return;
+            if (!qrData.token) {
+                throw new Error("QR code में valid token नहीं मिला।");
             }
 
-            scanProcessing = true;
-            result.className = "scan-result scanning";
-            result.innerText = "QR detected. Marking attendance...";
+            if (scanner) {
+                await scanner.stop();
+            }
 
-            html5QrcodeScanner.clear()
-                .catch(error => console.log("Scanner stop:", error));
+            showMessage("Verifying attendance...");
 
-            fetch("/mark-attendance", {
+            const response = await fetch("/mark-attendance", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
+                credentials: "same-origin",
                 body: JSON.stringify({
-                    student_id: qrData.student_id,
-                    subject: qrData.subject
+                    token: qrData.token
                 })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    result.className = "scan-result success";
-                    result.innerText = "✅ " + data.message;
-                } else {
-                    result.className = "scan-result error";
-                    result.innerText = "❌ " + data.message;
-                }
-            })
-            .catch(error => {
-                console.error("Attendance error:", error);
-                result.className = "scan-result error";
-                result.innerText =
-                    "❌ Server error. Please try again.";
             });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || result.error || "Attendance could not be marked.");
+            }
+
+            showMessage(
+                result.message || "Attendance marked successfully!",
+                true
+            );
+
+        } catch (error) {
+            showMessage(error.message || "Something went wrong.");
+            processing = false;
+
+            if (scanner) {
+                try {
+                    await scanner.start(
+                        { facingMode: "environment" },
+                        { fps: 10, qrbox: 250 },
+                        handleScan
+                    );
+                } catch (startError) {
+                    showMessage("Scanner restart नहीं हो पाया। Page refresh करके दोबारा कोशिश करें।");
+                }
+            }
         }
+    }
 
-        function onScanFailure(error) {
-            // QR not detected yet.
-        }
+    scanner = new Html5Qrcode("reader");
 
-        const html5QrcodeScanner = new Html5QrcodeScanner(
-            "reader",
-            {
-                fps: 10,
-                qrbox: {
-                    width: 250,
-                    height: 250
-                },
-                rememberLastUsedCamera: true
-            },
-            false
-        );
-
-        html5QrcodeScanner.render(
-            onScanSuccess,
-            onScanFailure
-        );
-    </script>
+    scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        handleScan
+    ).catch(error => {
+        showMessage("Camera access नहीं मिला। Browser में camera permission allow करें।");
+    });
+</script>
 
 </body>
 </html>

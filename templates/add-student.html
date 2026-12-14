@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Student | Smart Attendance</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f6fb;
+            margin: 0;
+            padding: 30px 15px;
+        }
+        .card {
+            max-width: 420px;
+            margin: 40px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px #0001;
+        }
+        h2 { text-align: center; color: #243b64; }
+        label { display: block; margin-top: 15px; }
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            margin-top: 6px;
+            border: 1px solid #ccd3df;
+            border-radius: 7px;
+        }
+        input[readonly] {
+            background: #eef2f8;
+            color: #2459a6;
+            font-weight: bold;
+        }
+        button {
+            width: 100%;
+            margin-top: 22px;
+            padding: 12px;
+            border: 0;
+            border-radius: 7px;
+            background: #2459d3;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .message { text-align: center; color: #2459a6; }
+        .created-id {
+            background: #eaf5ed;
+            padding: 12px;
+            border-radius: 7px;
+            text-align: center;
+            color: #176b35;
+            font-weight: bold;
+        }
+        a { display: block; text-align: center; margin-top: 18px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Add New Student</h2>
+
+        {% if message %}
+            <p class="message">{{ message }}</p>
+        {% endif %}
+
+        {% if created_student_id %}
+            <div class="created-id">
+                New Student ID: {{ created_student_id }}
+            </div>
+        {% endif %}
+
+        <form method="POST" action="/add-student">
+            <label>Auto-generated Student ID</label>
+            <input name="student_id" value="{{ student_id or '' }}" readonly>
+
+            <label>Full Name</label>
+            <input name="name" placeholder="Enter student name"
+                   required maxlength="100">
+
+            <label>Class / Course</label>
+            <input name="class_name"
+                   placeholder="e.g. B.Tech CSE AI & ML - 2nd Year"
+                   required maxlength="150">
+
+            <label>Email Address</label>
+            <input type="email" name="email"
+                   placeholder="Enter student email"
+                   required maxlength="150">
+
+            <label>Temporary Password</label>
+            <input type="password" name="password"
+                   minlength="8" required>
+
+            <button type="submit">Create Student Account</button>
+        </form>
+
+        <a href="/teacher-dashboard">Back to Teacher Dashboard</a>
+    </div>
+</body>
+</html>

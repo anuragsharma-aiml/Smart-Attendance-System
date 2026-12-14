@@ -1,95 +1,203 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Teacher Attendance</title>
-
+    <title>Class Attendance | Smart Attendance</title>
     <style>
+        * { box-sizing: border-box; }
         body {
+            margin: 0;
+            padding: 25px 16px;
             font-family: Arial, sans-serif;
-            padding: 20px;
+            background: #f1f5f9;
+            color: #1e293b;
         }
-
-        h1 {
-            text-align: center;
+        .container { max-width: 1100px; margin: 20px auto; }
+        .header, .class-card {
+            background: white;
+            padding: 24px;
+            border-radius: 14px;
+            margin-bottom: 18px;
         }
-
+        h1 { margin: 0 0 10px; }
+        .class-name { color: #2563eb; }
+        .class-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+        .class-card a {
+            color: #2563eb;
+            font-weight: bold;
+            text-decoration: none;
+        }
+        .filters {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        input {
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+            background: white;
+            border-radius: 12px;
+        }
         table {
             width: 100%;
+            min-width: 750px;
             border-collapse: collapse;
-            margin-top: 25px;
         }
-
-        th,
-        td {
-            border: 1px solid #ccc;
-            padding: 12px;
+        th, td {
+            padding: 13px;
             text-align: center;
+            border-bottom: 1px solid #e2e8f0;
         }
-
-        th {
-            background: #f2f2f2;
+        th { background: #eaf0f8; }
+        .status { color: #15803d; font-weight: bold; }
+        .back-button {
+            display: inline-block;
+            margin: 22px 8px 0 0;
+            padding: 12px 18px;
+            background: #1e293b;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
         }
-
-        button {
-            padding: 10px 20px;
-            margin-top: 20px;
-            cursor: pointer;
-        }
+        .empty { padding: 25px; text-align: center; color: #64748b; }
     </style>
 </head>
-
 <body>
+<main class="container">
 
-    <h1>📋 Attendance Records</h1>
+    {% if selected_class %}
+        <section class="header">
+            <h1>📋 Attendance Records</h1>
+            <h3 class="class-name">{{ selected_class['class_name'] }}</h3>
+            <p>Class-wise student attendance details</p>
+        </section>
 
-    <table>
+        <div class="filters">
+            <input type="text" id="studentSearch"
+                   placeholder="Search student name or ID">
+            <input type="date" id="dateFilter">
+            <input type="text" id="subjectFilter"
+                   placeholder="Search subject">
+        </div>
 
-        <thead>
-            <tr>
-                <th>Student ID</th>
-                <th>Subject</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Status</th>
-            </tr>
-        </thead>
+        <div class="table-wrapper">
+            <table id="attendanceTable">
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Student ID</th>
+                        <th>Subject</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if records %}
+                        {% for record in records %}
+                        <tr>
+                            <td>{{ record.get('student_name', 'Unknown') }}</td>
+                            <td>{{ record.get('student_id', '') }}</td>
+                            <td>{{ record.get('subject', '') }}</td>
+                            <td>{{ record.get('date', '') }}</td>
+                            <td>{{ record.get('time', '') }}</td>
+                            <td class="status">{{ record.get('status', '') }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="empty">
+                                No attendance records found for this class.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
 
-        <tbody>
+        <a class="back-button" href="{{ url_for('teacher_attendance') }}">
+            ← Back to Classes
+        </a>
+        <a class="back-button" href="{{ url_for('teacher_dashboard') }}">
+            Teacher Dashboard
+        </a>
 
-            
-{% if records %}
+    {% else %}
+        <section class="header">
+            <h1>📚 Class Attendance</h1>
+            <p>Select a class to view its attendance records.</p>
+        </section>
 
-    {% for record in records %}
-    <tr>
-        <td>{{ record['student_id'] }}</td>
-        <td>{{ record['subject'] }}</td>
-        <td>{{ record['date'] }}</td>
-        <td>{{ record['time'] }}</td>
-        <td>{{ record['status'] }}</td>
-    </tr>
-    {% endfor %}
+        <div class="class-list">
+            {% for class_item in classes %}
+                <div class="class-card">
+                    <h3>{{ class_item['class_name'] }}</h3>
+                    <a href="{{ url_for('teacher_attendance_by_class', class_id=class_item['id']) }}">
+                        View Attendance →
+                    </a>
+                </div>
+            {% else %}
+                <div class="class-card">
+                    No classes found.
+                </div>
+            {% endfor %}
+        </div>
 
-{% else %}
+        <a class="back-button" href="{{ url_for('teacher_dashboard') }}">
+            ← Teacher Dashboard
+        </a>
+    {% endif %}
 
-    <tr>
-        <td colspan="5">No attendance records found.</td>
-    </tr>
+</main>
 
+{% if selected_class %}
+<script>
+    const search = document.getElementById("studentSearch");
+    const dateFilter = document.getElementById("dateFilter");
+    const subjectFilter = document.getElementById("subjectFilter");
+
+    function filterAttendance() {
+        const rows = document.querySelectorAll("#attendanceTable tbody tr");
+
+        rows.forEach(row => {
+            const cells = row.querySelectorAll("td");
+            if (cells.length < 6) return;
+
+            const student = cells[0].textContent.toLowerCase();
+            const studentId = cells[1].textContent.toLowerCase();
+            const subject = cells[2].textContent.toLowerCase();
+            const date = cells[3].textContent.trim();
+
+            const matchesSearch =
+                student.includes(search.value.toLowerCase()) ||
+                studentId.includes(search.value.toLowerCase());
+
+            const matchesDate =
+                !dateFilter.value || date === dateFilter.value;
+
+            const matchesSubject =
+                subject.includes(subjectFilter.value.toLowerCase());
+
+            row.style.display =
+                matchesSearch && matchesDate && matchesSubject ? "" : "none";
+        });
+    }
+
+    search.addEventListener("input", filterAttendance);
+    dateFilter.addEventListener("change", filterAttendance);
+    subjectFilter.addEventListener("input", filterAttendance);
+</script>
 {% endif %}
-
-
-        </tbody>
-
-    </table>
-
-    <button onclick="window.location.href='/teacher-dashboard'">
-        Back to Teacher Dashboard
-    </button>
-
 </body>
-
 </html>

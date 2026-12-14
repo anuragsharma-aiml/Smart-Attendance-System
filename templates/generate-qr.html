@@ -1,202 +1,522 @@
- 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate Dynamic QR - Smart Attendance</title>
 
-    <title>Generate QR | Smart Attendance</title>
-
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-
     <style>
-        .qr-form {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            text-align: left;
+        .dynamic-qr-container {
+            max-width: 600px;
+            margin: 25px auto;
+            padding: 25px;
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.10);
         }
 
-        .qr-form label {
-            display: block;
-            font-size: 16px;
-            font-weight: 700;
+        .back-btn {
+            display: inline-block;
+            padding: 10px 15px;
+            background: #e2e8f0;
             color: #1e293b;
-            margin-top: 8px;
-            margin-bottom: 0;
+            text-decoration: none;
+            border-radius: 7px;
+            font-weight: 600;
+            margin-bottom: 20px;
         }
 
-        .qr-form input,
-        .qr-form select {
+        .dynamic-qr-container h2 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .qr-description {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        .form-group { margin-bottom: 18px; }
+
+        .form-group label {
             display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group select {
             width: 100%;
-            box-sizing: border-box;
-            min-height: 52px;
-            padding: 14px 16px;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            background: #ffffff;
-            color: #1e293b;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            font-size: 15px;
+            background: white;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            color: white;
             font-size: 16px;
-            font-weight: 500;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .qr-form input:focus,
-        .qr-form select:focus {
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-        }
-
-        .qr-form select {
+            font-weight: 600;
             cursor: pointer;
+            margin-bottom: 12px;
         }
 
-        .qr-form .generate-button {
-            width: 100%;
-            margin-top: 12px;
-            cursor: pointer;
+        .start-btn { background: #15803d; }
+        .generate-btn { background: #2563eb; }
+
+        .action-btn:disabled {
+            background: #999;
+            cursor: not-allowed;
         }
 
-        .qr-container {
-            margin-top: 24px;
+        .qr-result {
+            margin-top: 25px;
+            text-align: center;
         }
 
         #qrcode {
             display: flex;
             justify-content: center;
-            align-items: center;
-            margin: 16px auto;
+            margin: 20px auto;
+            min-height: 20px;
         }
 
-        #qrcode img,
-        #qrcode canvas {
-            max-width: 100%;
-            height: auto;
+        .qr-details {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f3f6fb;
+            line-height: 1.8;
+        }
+
+        .qr-timer {
+            font-size: 22px;
+            font-weight: bold;
+            color: #15803d;
+            margin: 12px 0;
+        }
+
+        .qr-timer.expired { color: #dc2626; }
+
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 7px;
+            display: none;
+        }
+
+        .message.error {
+            display: block;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .message.success {
+            display: block;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .qr-note {
+            color: #666;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        @media(max-width: 600px) {
+            .dynamic-qr-container {
+                margin: 15px;
+                padding: 18px;
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <main class="dashboard-page">
+<div class="dynamic-qr-container">
 
-        <section class="qr-card">
+    <a href="/teacher-dashboard" class="back-btn">
+        ← Back to Teacher Dashboard
+    </a>
 
-            <!-- Header -->
-            <div class="dashboard-logo">
-                📱
-            </div>
+    <h2>Generate Attendance QR</h2>
 
-            <div class="dashboard-title">
-                <h1>Generate QR Code</h1>
-                <p>Create a QR code for student attendance</p>
-            </div>
+    <p class="qr-description">
+        Select a class and subject, start the session, and generate QR.
+    </p>
 
-            <!-- QR Form -->
-            <div class="qr-form">
+    <div class="form-group">
+        <label for="classSelect">Select Class</label>
+        <select id="classSelect">
+            <option value="">Loading classes...</option>
+        </select>
+    </div>
 
-                <label for="studentId">Student ID</label>
+    <div class="form-group">
+        <label for="subjectSelect">Select Subject</label>
+        <select id="subjectSelect" disabled>
+            <option value="">Select a class first</option>
+        </select>
+    </div>
 
-                <input
-                    type="text"
-                    id="studentId"
-                    placeholder="Enter Student ID"
-                    value="STU001"
-                    autocomplete="off"
-                    required
-                >
+    <button type="button"
+        class="action-btn start-btn"
+        id="startSessionBtn"
+        disabled>
+        Start Class Session
+    </button>
 
-                <label for="subject">Subject</label>
+    <p id="sessionStatus" style="text-align:center;"></p>
 
-                <select id="subject" required>
-                    <option value="">Select Subject</option>
-                    <option value="DSTL">DSTL</option>
-                    <option value="Digital Electronics">Digital Electronics</option>
-                    <option value="Data Structures">Data Structures</option>
-                    <option value="Computer Organization">Computer Organization</option>
-                    <option value="Python Programming">Python Programming</option>
-                    <option value="UHPVE">UHPVE</option>
-                </select>
+    <button type="button"
+        class="action-btn generate-btn"
+        id="generateBtn"
+        disabled>
+        Generate QR Code
+    </button>
 
-                <button
-                    type="button"
-                    class="generate-button"
-                    onclick="generateQR()">
-                    📱 Generate QR Code
-                </button>
+    <div id="messageBox" class="message"></div>
 
-            </div>
+    <div class="qr-result" id="qrResult" style="display:none;">
+        <h3>Attendance QR Code</h3>
 
-            <!-- QR Area -->
-            <div id="qrContainer" class="qr-container">
+        <div id="qrcode"></div>
 
-                <div id="qrcode"></div>
+        <div class="qr-details">
+            <div><strong>Class:</strong> <span id="qrClass"></span></div>
+            <div><strong>Subject:</strong> <span id="qrSubject"></span></div>
+            <div><strong>Valid for:</strong> 10 minutes</div>
+            <div class="qr-timer" id="qrTimer">10:00</div>
+            <div id="expiryText"></div>
+        </div>
 
-                <p id="qrNote">
-                    Enter a Student ID and generate the QR code.
-                </p>
+        <p class="qr-note">
+            Students must scan this QR while logged in.
+            This QR expires automatically after 10 minutes.
+        </p>
+    </div>
 
-            </div>
+</div>
 
-            <!-- Back -->
-            <button
-                type="button"
-                class="back-dashboard-button"
-                onclick="window.location.href='/teacher-dashboard'">
-                ← Back to Dashboard
-            </button>
+<script>
+    const classSelect = document.getElementById("classSelect");
+    const subjectSelect = document.getElementById("subjectSelect");
+    const startSessionBtn = document.getElementById("startSessionBtn");
+    const generateBtn = document.getElementById("generateBtn");
+    const messageBox = document.getElementById("messageBox");
+    const qrResult = document.getElementById("qrResult");
+    const sessionStatus = document.getElementById("sessionStatus");
 
-        </section>
+    let activeSessionId = null;
+    let countdownInterval = null;
 
-    </main>
+    function showMessage(message, type) {
+        messageBox.textContent = message;
+        messageBox.className = "message " + type;
+    }
 
-    <script>
-        function generateQR() {
-            const studentId = document.getElementById("studentId").value.trim();
-            const subject = document.getElementById("subject").value.trim();
+    function clearMessage() {
+        messageBox.textContent = "";
+        messageBox.className = "message";
+    }
 
-            const qrCode = document.getElementById("qrcode");
-            const qrNote = document.getElementById("qrNote");
+    function resetSession() {
+        activeSessionId = null;
+        startSessionBtn.disabled = true;
+        startSessionBtn.textContent = "Start Class Session";
+        generateBtn.disabled = true;
+        sessionStatus.textContent = "";
+        qrResult.style.display = "none";
+        document.getElementById("qrcode").innerHTML = "";
+        clearInterval(countdownInterval);
+    }
 
-            if (studentId === "") {
-                alert("Please enter Student ID.");
-                return;
+    async function loadClasses() {
+        try {
+            const response = await fetch("/api/classes");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load classes.");
             }
 
-            if (subject === "") {
-                alert("Please select a subject.");
-                return;
+            classSelect.innerHTML = '<option value="">Select Class</option>';
+
+            (result.classes || []).forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.class_name;
+                classSelect.appendChild(option);
+            });
+
+            if (!result.classes || result.classes.length === 0) {
+                showMessage("No classes found in database.", "error");
+            }
+
+        } catch (error) {
+            showMessage(error.message, "error");
+            classSelect.innerHTML =
+                '<option value="">Unable to load classes</option>';
+        }
+    }
+
+    async function loadSubjects(classId) {
+        subjectSelect.disabled = true;
+        subjectSelect.innerHTML =
+            '<option value="">Loading subjects...</option>';
+
+        try {
+            const response = await fetch(
+                `/api/classes/${encodeURIComponent(classId)}/subjects`
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to load subjects.");
+            }
+
+            subjectSelect.innerHTML =
+                '<option value="">Select Subject</option>';
+
+            (result.subjects || []).forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.subject_name;
+                subjectSelect.appendChild(option);
+            });
+
+            subjectSelect.disabled =
+                !result.subjects || result.subjects.length === 0;
+
+            if (subjectSelect.disabled) {
+                showMessage("No subjects found for this class.", "error");
+            } else {
+                clearMessage();
+            }
+
+        } catch (error) {
+            subjectSelect.innerHTML =
+                '<option value="">Unable to load subjects</option>';
+            showMessage(error.message, "error");
+        }
+    }
+
+    classSelect.addEventListener("change", function() {
+        resetSession();
+        clearMessage();
+
+        subjectSelect.innerHTML =
+            '<option value="">Select a class first</option>';
+        subjectSelect.disabled = true;
+
+        if (this.value) {
+            loadSubjects(this.value);
+        }
+    });
+
+    subjectSelect.addEventListener("change", function() {
+        resetSession();
+        clearMessage();
+
+        startSessionBtn.disabled = !this.value;
+    });
+
+    async function startSession() {
+        const classId = classSelect.value;
+        const subjectId = subjectSelect.value;
+
+        if (!classId || !subjectId) {
+            showMessage("Please select class and subject.", "error");
+            return;
+        }
+
+        startSessionBtn.disabled = true;
+        startSessionBtn.textContent = "Starting Session...";
+        clearMessage();
+
+        try {
+            const response = await fetch("/start-session", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    class_id: classId,
+                    subject_id: subjectId
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.status === 409 && result.session_id) {
+                activeSessionId = result.session_id;
+            } else if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to start session."
+                );
+            } else {
+                activeSessionId = result.session_id;
+            }
+
+            if (!activeSessionId) {
+                throw new Error("Session ID was not received from server.");
+            }
+
+            sessionStatus.textContent = "Session Active";
+            sessionStatus.style.color = "#15803d";
+
+            startSessionBtn.textContent = "Session Started";
+            generateBtn.disabled = false;
+
+            showMessage(
+                "Class session started successfully. You can now generate QR.",
+                "success"
+            );
+
+        } catch (error) {
+            startSessionBtn.disabled = false;
+            startSessionBtn.textContent = "Start Class Session";
+            showMessage(error.message, "error");
+        }
+    }
+
+    startSessionBtn.addEventListener("click", startSession);
+
+    async function generateQR() {
+        const classId = classSelect.value;
+        const subjectId = subjectSelect.value;
+
+        if (!classId || !subjectId) {
+            showMessage("Please select class and subject.", "error");
+            return;
+        }
+
+        if (!activeSessionId) {
+            showMessage("Please start the class session first.", "error");
+            return;
+        }
+
+        generateBtn.disabled = true;
+        generateBtn.textContent = "Generating...";
+        clearMessage();
+        qrResult.style.display = "none";
+        clearInterval(countdownInterval);
+
+        try {
+            const response = await fetch("/generate-qr", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    class_id: classId,
+                    subject_id: subjectId,
+                    session_id: activeSessionId
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "QR generation failed."
+                );
             }
 
             if (typeof QRCode === "undefined") {
-                alert("QR library could not load. Please check your internet connection and refresh the page.");
+                throw new Error("QR library could not load.");
+            }
+
+            document.getElementById("qrcode").innerHTML = "";
+
+            const qrPayload = JSON.stringify({
+                token: result.token
+            });
+
+            new QRCode(document.getElementById("qrcode"), {
+                text: qrPayload,
+                width: 230,
+                height: 230,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            document.getElementById("qrClass").textContent =
+                result.class_name;
+
+            document.getElementById("qrSubject").textContent =
+                result.subject_name;
+
+            qrResult.style.display = "block";
+
+            const expiryTime = new Date(result.expires_at);
+
+            document.getElementById("expiryText").textContent =
+                "Expires at: " + expiryTime.toLocaleTimeString();
+
+            startCountdown(expiryTime);
+
+            showMessage(
+                "New attendance QR generated successfully.",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage(error.message, "error");
+        } finally {
+            generateBtn.disabled = !activeSessionId;
+            generateBtn.textContent = "Generate QR Code";
+        }
+    }
+
+    generateBtn.addEventListener("click", generateQR);
+
+    function startCountdown(expiryTime) {
+        const timerElement = document.getElementById("qrTimer");
+
+        function updateTimer() {
+            const remaining = expiryTime.getTime() - Date.now();
+
+            if (remaining <= 0) {
+                clearInterval(countdownInterval);
+
+                timerElement.textContent = "EXPIRED";
+                timerElement.classList.add("expired");
+
+                showMessage(
+                    "This QR has expired. Generate a new QR.",
+                    "error"
+                );
+
                 return;
             }
 
-            qrCode.innerHTML = "";
+            timerElement.classList.remove("expired");
 
-            const qrData = JSON.stringify({
-                student_id: studentId,
-                subject: subject
-            });
+            const totalSeconds = Math.floor(remaining / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
 
-            new QRCode(qrCode, {
-                text: qrData,
-                width: 256,
-                height: 256
-            });
-
-            qrNote.textContent =
-                "QR generated for Student ID: " + studentId +
-                " | Subject: " + subject;
+            timerElement.textContent =
+                String(minutes).padStart(2, "0") + ":" +
+                String(seconds).padStart(2, "0");
         }
-    </script>
+
+        updateTimer();
+        countdownInterval = setInterval(updateTimer, 1000);
+    }
+
+    loadClasses();
+</script>
 
 </body>
 </html>

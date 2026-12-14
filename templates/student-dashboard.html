@@ -46,10 +46,20 @@
                     </span>
 
                     <strong id="dashboardStudentId">
-                        STU001
+                        {{ session.get('student_id', '') }}
                     </strong>
 
                 </div>
+                <div class="student-info-row">
+    <span class="info-label">
+        Student Name
+    </span>
+
+    <strong id="dashboardStudentName">
+        {{ session.get('student_name', '') }}
+    </strong>
+</div>
+
 
 
                 <div class="student-info-row">
@@ -59,7 +69,7 @@
                     </span>
 
                     <strong id="dashboardStudentClass">
-                        B.Tech CSE AI&ML - 2nd Year
+                        {{ session.get('student_class', '') }}
                     </strong>
 
                 </div>
