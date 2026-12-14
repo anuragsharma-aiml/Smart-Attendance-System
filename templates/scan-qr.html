@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Scan Attendance QR</title>
+
     <script src="https://unpkg.com/html5-qrcode"></script>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -13,6 +15,7 @@
             padding: 20px;
             text-align: center;
         }
+
         .container {
             max-width: 480px;
             margin: 35px auto;
@@ -21,77 +24,227 @@
             border-radius: 12px;
             box-shadow: 0 3px 14px rgba(0,0,0,0.1);
         }
+
         h2 { color: #222; }
+
         #reader {
             width: 100%;
             margin: 20px auto;
         }
+
         #message {
             margin-top: 18px;
             padding: 12px;
             border-radius: 7px;
             display: none;
         }
-        button {
-            padding: 11px 20px;
+
+        button, .upload-label {
+            display: inline-block;
+            padding: 11px 18px;
             border: none;
             border-radius: 7px;
             background: #2563eb;
             color: white;
             cursor: pointer;
-            margin: 8px;
+            margin: 8px 4px;
+            font-size: 14px;
         }
+
         button:disabled {
             background: #999;
             cursor: not-allowed;
         }
+
+        #qrImage {
+            display: none;
+            margin: 12px auto;
+            max-width: 100%;
+            max-height: 180px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
         a { color: #2563eb; }
     </style>
 </head>
+
 <body>
 
 <div class="container">
+
     <h2>Scan Attendance QR</h2>
-    <p>Teacher द्वारा generate किया गया QR code scan करें।</p>
+
+    <p>Scan the QR code shared by your teacher.</p>
 
     <div id="reader"></div>
 
+    <div>
+        <button id="startCameraBtn" onclick="startCamera()">
+            Start Camera
+        </button>
+
+        <button id="switchCameraBtn" onclick="switchCamera()" disabled>
+            Switch Camera
+        </button>
+    </div>
+
+    <hr>
+
+    <h3>Or Upload QR Image</h3>
+
+    <p>Select the QR image saved from WhatsApp or Gallery.</p>
+
+    <label for="qrFile" class="upload-label">
+        Upload QR Image
+    </label>
+
+    <input
+        type="file"
+        id="qrFile"
+        accept="image/*"
+        onchange="uploadQRImage(event)"
+    >
+
+    <img id="qrImage" alt="Selected QR image">
+
     <div id="message"></div>
 
-    <p><a href="/student-dashboard">Back to Dashboard</a></p>
+    <p>
+        <a href="/student-dashboard">Back to Dashboard</a>
+    </p>
+
 </div>
 
 <script>
     const messageBox = document.getElementById("message");
-    let scanner = null;
+    const qrFile = document.getElementById("qrFile");
+    const qrImage = document.getElementById("qrImage");
+
+    let scanner = new Html5Qrcode("reader");
     let processing = false;
+    let cameras = [];
+    let currentCameraIndex = 0;
+    let cameraRunning = false;
 
     function showMessage(message, success = false) {
         messageBox.style.display = "block";
         messageBox.textContent = message;
-        messageBox.style.background = success ? "#dcfce7" : "#fee2e2";
-        messageBox.style.color = success ? "#166534" : "#991b1b";
+        messageBox.style.background =
+            success ? "#dcfce7" : "#fee2e2";
+        messageBox.style.color =
+            success ? "#166534" : "#991b1b";
+    }
+
+    async function stopCamera() {
+        if (cameraRunning) {
+            await scanner.stop();
+            cameraRunning = false;
+        }
+    }
+
+    async function startCamera(cameraId = null) {
+        if (processing) return;
+
+        try {
+            await stopCamera();
+
+            const cameraConfig = cameraId
+                ? cameraId
+                : { facingMode: "environment" };
+
+            await scanner.start(
+                cameraConfig,
+                { fps: 10, qrbox: 250 },
+                handleScan
+            );
+
+            cameraRunning = true;
+
+            document.getElementById("switchCameraBtn").disabled =
+                false;
+
+            showMessage("Camera started. Scan your attendance QR.");
+
+        } catch (error) {
+            cameraRunning = false;
+            showMessage(
+                "Camera access nahi mila. Browser permission allow karein."
+            );
+        }
+    }
+
+    async function switchCamera() {
+        if (processing) return;
+
+        try {
+            if (!cameras.length) {
+                cameras = await Html5Qrcode.getCameras();
+            }
+
+            if (cameras.length < 2) {
+                showMessage("Only one camera is available.");
+                return;
+            }
+
+            currentCameraIndex =
+                (currentCameraIndex + 1) % cameras.length;
+
+            await startCamera(cameras[currentCameraIndex].id);
+
+        } catch (error) {
+            showMessage("Camera switch nahi ho paya.");
+        }
+    }
+
+    async function uploadQRImage(event) {
+        const file = event.target.files[0];
+
+        if (!file || processing) return;
+
+        try {
+            await stopCamera();
+
+            qrImage.src = URL.createObjectURL(file);
+            qrImage.style.display = "block";
+
+            showMessage("Reading QR image...");
+
+            const decodedText = await scanner.scanFile(file, true);
+
+            await handleScan(decodedText);
+
+        } catch (error) {
+            showMessage(
+                "QR image read nahi ho payi. Clear QR image select karein."
+            );
+        } finally {
+            qrFile.value = "";
+        }
     }
 
     async function handleScan(decodedText) {
         if (processing) return;
+
         processing = true;
 
         try {
+            await stopCamera();
+
             let qrData;
 
             try {
                 qrData = JSON.parse(decodedText);
             } catch {
-                throw new Error("Invalid QR code. Please scan the latest attendance QR.");
+                throw new Error(
+                    "Invalid QR code. Please select the correct attendance QR."
+                );
             }
 
             if (!qrData.token) {
-                throw new Error("QR code में valid token नहीं मिला।");
-            }
-
-            if (scanner) {
-                await scanner.stop();
+                throw new Error("Valid attendance token nahi mila.");
             }
 
             showMessage("Verifying attendance...");
@@ -110,7 +263,11 @@
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.message || result.error || "Attendance could not be marked.");
+                throw new Error(
+                    result.message ||
+                    result.error ||
+                    "Attendance could not be marked."
+                );
             }
 
             showMessage(
@@ -120,31 +277,29 @@
 
         } catch (error) {
             showMessage(error.message || "Something went wrong.");
+        } finally {
             processing = false;
-
-            if (scanner) {
-                try {
-                    await scanner.start(
-                        { facingMode: "environment" },
-                        { fps: 10, qrbox: 250 },
-                        handleScan
-                    );
-                } catch (startError) {
-                    showMessage("Scanner restart नहीं हो पाया। Page refresh करके दोबारा कोशिश करें।");
-                }
-            }
         }
     }
 
-    scanner = new Html5Qrcode("reader");
+    // Camera list is refreshed after camera permission is granted.
+    async function loadCameras() {
+        try {
+            cameras = await Html5Qrcode.getCameras();
 
-    scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
-        handleScan
-    ).catch(error => {
-        showMessage("Camera access नहीं मिला। Browser में camera permission allow करें।");
-    });
+            const rearIndex = cameras.findIndex(camera =>
+                /back|rear|environment/i.test(camera.label)
+            );
+
+            if (rearIndex >= 0) {
+                currentCameraIndex = rearIndex;
+            }
+        } catch (error) {
+            console.log("Camera list unavailable:", error);
+        }
+    }
+
+    // Camera starts only when the student presses Start Camera.
 </script>
 
 </body>
