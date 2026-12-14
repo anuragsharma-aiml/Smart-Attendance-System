@@ -1,3 +1,4 @@
 Flask==3.1.2
 supabase
 python-dotenv
+Flask-Mail
