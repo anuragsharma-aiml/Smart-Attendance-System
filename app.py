@@ -85,7 +85,8 @@ def normalize_class_name(class_name):
         for char in str(class_name or "")
         if char.isalnum()
     )
-    return value.replace("aiml", "aiandml")
+
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
 def get_utc_now():
@@ -394,7 +395,7 @@ def reset_password(token):
 
     try:
         data = request.get_json(silent=True) or request.form
-
+    
         password = data.get("password") or ""
         confirm_password = data.get("confirm_password") or ""
 
@@ -1161,9 +1162,8 @@ def mark_attendance():
         return json_error("Unable to mark attendance.", 500)
 
 
-# ---------------------------------------------------------
-# STUDENT MY ATTENDANCE PAGE
-# ---------------------------------------------------------
+
+# MY ATTENDANCE PAGE
 @app.route("/my-attendance")
 def my_attendance():
 
@@ -1241,7 +1241,6 @@ def teacher_login():
     if request.method == "GET":
         return render_template("teacher-login.html")
 
-    # Accept JSON from JavaScript and form data if submitted normally
     data = request.get_json(silent=True) or request.form
 
     email = data.get("email", "").strip().lower()
@@ -1252,6 +1251,67 @@ def teacher_login():
             "success": False,
             "message": "Email and password are required."
         }, 400
+
+    try:
+        result = (
+            supabase.table("teacher_credentials")
+            .select("*")
+            .eq("id", 1)
+            .limit(1)
+            .execute()
+        )
+
+        if not result.data:
+            return {
+                "success": False,
+                "message": "Teacher account is not configured."
+            }, 404
+
+        teacher = result.data[0]
+
+        stored_email = teacher.get("email", "").strip().lower()
+        stored_hash = teacher.get("password_hash", "")
+
+        if email != stored_email or not check_password_hash(
+            stored_hash, password
+        ):
+            return {
+                "success": False,
+                "message": "Invalid email or password."
+            }, 401
+
+        session.clear()
+        session["teacher_logged_in"] = True
+        session["teacher_email"] = stored_email
+
+        return {
+            "success": True,
+            "message": "Login successful."
+        }, 200
+
+    except Exception as e:
+        print("TEACHER LOGIN ERROR:", e)
+
+        return {
+            "success": False,
+            "message": "Login failed. Please try again."
+        }, 500
+
+# TEACHER DASHBOARD
+@app.route("/teacher-dashboard")
+def teacher_dashboard():
+    if not session.get("teacher_logged_in"):
+        return redirect("/teacher-login")
+    return render_template("Teacher-Dashboard.html")
+
+
+# TEACHER ATTENDANCE TABLE
+
+# TEACHER ATTENDANCE TABLE
+@app.route("/teacher-attendance")
+def teacher_attendance():
+    if not session.get("teacher_logged_in"):
+        return redirect("/teacher-login")
 
     try:
         result = (
@@ -1760,8 +1820,11 @@ def health():
 # RUN APPLICATION
 # ---------------------------------------------------------
 if __name__ == "__main__":
+
     app.run(
         host="0.0.0.0",
         port=int(os.environ.get("PORT", 5000)),
         debug=True
     )
+
+

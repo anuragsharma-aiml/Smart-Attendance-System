@@ -120,7 +120,11 @@ The application uses Supabase to store student information and attendance record
 
 ## Author
 
+<<<<<<< HEAD
 **Anurag Sharma**  
+=======
+**Anurag Sharma**
+>>>>>>> d3584eb068e60ec2c2f977c2db2ab7066f053dd5
 B.Tech CSE (AI & ML) Student
 
 ---
